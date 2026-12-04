@@ -1,0 +1,235 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Shared Hardened Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'PENDENTE',
+        'Gerenciamento de Incidentes',
+        'Gerenciamento de Problemas',
+        'Gerenciamento de Mudanças',
+        'Gerenciamento de Configuração',
+        'Gerenciamento de Liberação',
+        'Central de Serviços',
+        'Gerenciamento de Nível de Serviço',
+        'Melhoria Contínua'
+      ];
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidAudienceList(aud) {
+      return aud is list
+        && aud.size() <= 20
+        && (aud.size() == 0 || (aud[0] is string && aud[0].size() <= 120));
+    }
+
+    function isValidOptionsList(opts) {
+      return opts is list
+        && opts.size() <= 10
+        && (opts.size() == 0 || (opts[0] is string && opts[0].size() <= 300));
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidKBArticle(data, userId, articleId) {
+      return data.keys().hasAll([
+          'id', 'authorUid', 'title', 'category', 'owner', 'version',
+          'audience', 'scope', 'introduction', 'audienceScopeText',
+          'deploymentProcedure', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'authorUid', 'title', 'category', 'owner', 'version',
+          'audience', 'scope', 'introduction', 'audienceScopeText',
+          'deploymentProcedure', 'status', 'logsAttached',
+          'syncDriveId', 'syncSheetUrl', 'syncCalendarEventId',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == articleId
+        && data.authorUid is string
+        && data.authorUid == userId
+        && data.title is string && data.title.size() <= 300
+        && data.category is string && isValidCategory(data.category)
+        && data.owner is string && data.owner.size() <= 200
+        && data.version is string && data.version.size() <= 40
+        && isValidAudienceList(data.audience)
+        && data.scope is string && data.scope.size() <= 2000
+        && data.introduction is string && data.introduction.size() <= 20000
+        && data.audienceScopeText is string && data.audienceScopeText.size() <= 10000
+        && data.deploymentProcedure is string && data.deploymentProcedure.size() <= 50000
+        && data.status in ['Draft', 'Published']
+        && isValidOptionalString(data, 'logsAttached', 50000)
+        && isValidOptionalString(data, 'syncDriveId', 500)
+        && isValidOptionalString(data, 'syncSheetUrl', 500)
+        && isValidOptionalString(data, 'syncCalendarEventId', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, userId, articleId, messageId) {
+      return data.keys().hasAll([
+          'id', 'authorUid', 'articleId', 'sender', 'text', 'timestamp', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'authorUid', 'articleId', 'sender', 'text', 'timestamp', 'options', 'attachment', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == messageId
+        && data.authorUid is string && data.authorUid == userId
+        && isValidId(data.articleId) && data.articleId == articleId
+        && data.sender in ['ai', 'user']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 30000
+        && data.timestamp is string && data.timestamp.size() <= 32
+        && (!('options' in data) || isValidOptionsList(data.options))
+        && isValidOptionalString(data, 'attachment', 300)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSyncLog(data, userId, logId) {
+      return data.keys().hasAll([
+          'id', 'authorUid', 'type', 'description', 'timestamp', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'authorUid', 'type', 'description', 'timestamp', 'status', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == logId
+        && data.authorUid is string && data.authorUid == userId
+        && data.type in ['drive', 'sheet', 'calendar']
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 1000
+        && data.timestamp is string && data.timestamp.size() <= 32
+        && data.status in ['success', 'error']
+        && data.createdAt is timestamp;
+    }
+
+    // 4. User-Scoped Collections
+    match /users/{userId}/articles/{articleId} {
+      allow get: if isVerifiedUser(userId)
+        && isValidId(articleId)
+        && resource.data.authorUid == request.auth.uid;
+
+      allow list: if isVerifiedUser(userId)
+        && resource.data.authorUid == request.auth.uid;
+
+      allow create: if isVerifiedUser(userId)
+        && isValidId(articleId)
+        && isValidKBArticle(incoming(), userId, articleId)
+        && incoming().status == 'Draft'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser(userId)
+        && isValidId(articleId)
+        && isValidKBArticle(incoming(), userId, articleId)
+        && existing().authorUid == request.auth.uid
+        && incoming().authorUid == existing().authorUid
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Edit draft content
+          (
+            existing().status == 'Draft'
+            && incoming().status == 'Draft'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'category', 'owner', 'version', 'audience',
+              'scope', 'introduction', 'audienceScopeText',
+              'deploymentProcedure', 'logsAttached', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Publish article
+          (
+            existing().status == 'Draft'
+            && incoming().status == 'Published'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'syncDriveId', 'syncSheetUrl', 'syncCalendarEventId', 'updatedAt'
+            ])
+          ) ||
+          // Action 3: Reopen published article into a new draft revision
+          (
+            existing().status == 'Published'
+            && incoming().status == 'Draft'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'version', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser(userId)
+        && isValidId(articleId)
+        && existing().authorUid == request.auth.uid;
+
+      // Subcollection: Chat messages per article (Master Gate on parent article)
+      match /messages/{messageId} {
+        allow get: if isVerifiedUser(userId)
+          && isValidId(articleId)
+          && isValidId(messageId)
+          && resource.data.authorUid == request.auth.uid;
+
+        allow list: if isVerifiedUser(userId)
+          && isValidId(articleId)
+          && resource.data.authorUid == request.auth.uid;
+
+        allow create: if isVerifiedUser(userId)
+          && isValidId(articleId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming(), userId, articleId, messageId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/articles/$(articleId))
+          && get(/databases/$(database)/documents/users/$(userId)/articles/$(articleId)).data.authorUid == request.auth.uid;
+
+        allow delete: if isVerifiedUser(userId)
+          && isValidId(articleId)
+          && isValidId(messageId)
+          && existing().authorUid == request.auth.uid;
+      }
+    }
+
+    match /users/{userId}/syncLogs/{logId} {
+      allow get: if isVerifiedUser(userId)
+        && isValidId(logId)
+        && resource.data.authorUid == request.auth.uid;
+
+      allow list: if isVerifiedUser(userId)
+        && resource.data.authorUid == request.auth.uid;
+
+      allow create: if isVerifiedUser(userId)
+        && isValidId(logId)
+        && isValidSyncLog(incoming(), userId, logId)
+        && incoming().createdAt == request.time;
+
+      allow delete: if isVerifiedUser(userId)
+        && isValidId(logId)
+        && existing().authorUid == request.auth.uid;
+    }
+  }
+}

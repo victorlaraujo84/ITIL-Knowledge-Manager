@@ -1,0 +1,246 @@
+{
+  "entities": {
+    "KBArticle": {
+      "title": "KBArticle",
+      "description": "Artigo de Base de Conhecimento ITIL 4 pertencente a um usuário autenticado.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identificador único do artigo.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "UID do usuário proprietário no Firebase Auth.",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "description": "Título do artigo ITIL.",
+          "maxLength": 300
+        },
+        "category": {
+          "type": "string",
+          "description": "Prática ITIL 4 do artigo.",
+          "enum": [
+            "PENDENTE",
+            "Gerenciamento de Incidentes",
+            "Gerenciamento de Problemas",
+            "Gerenciamento de Mudanças",
+            "Gerenciamento de Configuração",
+            "Gerenciamento de Liberação",
+            "Central de Serviços",
+            "Gerenciamento de Nível de Serviço",
+            "Melhoria Contínua"
+          ]
+        },
+        "owner": {
+          "type": "string",
+          "description": "Responsável ou equipe técnica.",
+          "maxLength": 200
+        },
+        "version": {
+          "type": "string",
+          "description": "Versão do documento.",
+          "maxLength": 40
+        },
+        "audience": {
+          "type": "array",
+          "description": "Público-alvo do documento."
+        },
+        "scope": {
+          "type": "string",
+          "description": "Resumo do escopo técnico.",
+          "maxLength": 2000
+        },
+        "introduction": {
+          "type": "string",
+          "description": "Introdução e objetivos do artigo.",
+          "maxLength": 20000
+        },
+        "audienceScopeText": {
+          "type": "string",
+          "description": "Descrição detalhada de público e escopo.",
+          "maxLength": 10000
+        },
+        "deploymentProcedure": {
+          "type": "string",
+          "description": "Procedimento técnico e checklist em Markdown.",
+          "maxLength": 50000
+        },
+        "status": {
+          "type": "string",
+          "description": "Estado de publicação do artigo.",
+          "enum": ["Draft", "Published"]
+        },
+        "logsAttached": {
+          "type": "string",
+          "description": "Conteúdo textual de logs anexados para análise.",
+          "maxLength": 50000
+        },
+        "syncDriveId": {
+          "type": "string",
+          "description": "Link de visualização do arquivo salvo no Google Drive.",
+          "maxLength": 500
+        },
+        "syncSheetUrl": {
+          "type": "string",
+          "description": "Link da planilha de controle no Google Sheets.",
+          "maxLength": 500
+        },
+        "syncCalendarEventId": {
+          "type": "string",
+          "description": "Link do evento agendado no Google Calendar.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp de criação definido pelo servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp da última atualização definido pelo servidor."
+        }
+      },
+      "required": [
+        "id",
+        "authorUid",
+        "title",
+        "category",
+        "owner",
+        "version",
+        "audience",
+        "scope",
+        "introduction",
+        "audienceScopeText",
+        "deploymentProcedure",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Mensagem da entrevista assistida vinculada a um artigo de conhecimento.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "articleId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sender": {
+          "type": "string",
+          "enum": ["ai", "user"]
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 30000
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "options": {
+          "type": "array",
+          "description": "Sugestões rápidas retornadas pela IA."
+        },
+        "attachment": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "authorUid",
+        "articleId",
+        "sender",
+        "text",
+        "timestamp",
+        "createdAt"
+      ]
+    },
+    "SyncLog": {
+      "title": "SyncLog",
+      "description": "Registro de auditoria de integrações Google Workspace do usuário.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "type": {
+          "type": "string",
+          "enum": ["drive", "sheet", "calendar"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "enum": ["success", "error"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "authorUid",
+        "type",
+        "description",
+        "timestamp",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/articles/{articleId}": {
+      "schema": {
+        "$ref": "#/entities/KBArticle"
+      },
+      "description": "Artigos ITIL privados pertencentes ao usuário autenticado."
+    },
+    "/users/{userId}/articles/{articleId}/messages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/ChatMessage"
+      },
+      "description": "Histórico de mensagens do chat assistido de cada artigo."
+    },
+    "/users/{userId}/syncLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/SyncLog"
+      },
+      "description": "Logs de auditoria de sincronização com Google Drive, Sheets e Calendar."
+    }
+  }
+}

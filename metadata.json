@@ -1,0 +1,6 @@
+{
+  "name": "ITIL Knowledge Manager",
+  "description": "Gerenciador de conhecimento ITIL com IA integrado ao Google Drive, Google Sheets e Google Calendar.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
